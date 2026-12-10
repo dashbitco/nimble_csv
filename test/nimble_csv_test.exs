@@ -156,6 +156,30 @@ defmodule NimbleCSVTest do
                  end
   end
 
+  for parser <- [:parse_string, :parse_stream, :parse_enumerable] do
+    test "#{parser}/2 with many quoted fields" do
+      fields = List.duplicate("", 20_000)
+      line = Enum.map_join(fields, ",", fn _ -> ~s("") end)
+      input = if unquote(parser) == :parse_string, do: line, else: [line]
+
+      assert apply(CSV, unquote(parser), [input, [skip_headers: false]]) |> Enum.to_list() ==
+               [fields]
+    end
+
+    test "#{parser}/2 preserves field order across quoted and unquoted runs" do
+      expected = ["first", "second", "third", "", "fourth", "fifth", "sixth\nline", ~s(a"b)]
+
+      for ending <- ["", "\n", "\r\n"], skip_headers <- [false, true] do
+        lines = [~s(first,second,"third","",fourth,fifth,"sixth\n), ~s(line","a""b") <> ending]
+        lines = if skip_headers, do: ["header\n" | lines], else: lines
+        input = if unquote(parser) == :parse_string, do: Enum.join(lines), else: lines
+
+        assert apply(CSV, unquote(parser), [input, [skip_headers: skip_headers]])
+               |> Enum.to_list() == [expected]
+      end
+    end
+  end
+
   test "parse_string/2 with encoding" do
     assert Spreadsheet.parse_string(
              utf16le("""

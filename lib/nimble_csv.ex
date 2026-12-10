@@ -540,7 +540,7 @@ defmodule NimbleCSV do
                 escape(
                   rest,
                   "",
-                  var!(row) ++ :binary.split(prefix, var!(separator), [:global]),
+                  :lists.reverse(:binary.split(prefix, var!(separator), [:global]), var!(row)),
                   var!(state),
                   var!(separator),
                   var!(escape)
@@ -562,6 +562,7 @@ defmodule NimbleCSV do
         end
       end
 
+      # Accumulate fields in reverse order until the row is complete.
       defp separator(line, row, state, separator, escape) do
         case :binary.match(line, escape) do
           {0, _} ->
@@ -574,7 +575,7 @@ defmodule NimbleCSV do
 
           :nomatch ->
             pruned = newlines_separator!()
-            {state, row ++ :binary.split(pruned, separator, [:global])}
+            {state, :lists.reverse(row, :binary.split(pruned, separator, [:global]))}
         end
       end
 
@@ -596,7 +597,7 @@ defmodule NimbleCSV do
                 <<prefix::size(^offset)-binary, @escape, unquote(sep), rest::binary>> ->
                   separator(
                     rest,
-                    var!(row) ++ [var!(entry) <> prefix],
+                    [var!(entry) <> prefix | var!(row)],
                     var!(state),
                     var!(separator),
                     var!(escape)
@@ -608,14 +609,14 @@ defmodule NimbleCSV do
           Enum.flat_map(@newlines, fn newline ->
             quote do
               <<prefix::size(^offset)-binary, @escape, unquote(newline)>> ->
-                {var!(state), var!(row) ++ [var!(entry) <> prefix]}
+                {var!(state), :lists.reverse([var!(entry) <> prefix | var!(row)])}
             end
           end)
 
         newlines_after =
           quote do
             <<prefix::size(^offset)-binary, @escape>> ->
-              {var!(state), var!(row) ++ [var!(entry) <> prefix]}
+              {var!(state), :lists.reverse([var!(entry) <> prefix | var!(row)])}
 
             _ ->
               raise ParseError, "unexpected escape character #{@escape} in #{inspect(var!(line))}"
