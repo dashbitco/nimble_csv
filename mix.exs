@@ -2,7 +2,7 @@ defmodule NimbleCSV.Mixfile do
   use Mix.Project
 
   @source_url "https://github.com/dashbitco/nimble_csv"
-  @version "1.3.0"
+  @version "1.3.1"
 
   def project do
     [

@@ -1,5 +1,9 @@
 # Changelog for NimbleCSV
 
+## v1.3.1 (2026-12-10)
+
+  * Fix quadratic-time parsing of rows with many quoted fields (CVE-2026-143855)
+
 ## v1.3.0 (2025-06-24)
 
   * Require Elixir 1.15+
