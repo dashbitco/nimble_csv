@@ -331,6 +331,21 @@ defmodule NimbleCSVTest do
            """
   end
 
+  NimbleCSV.define(DefaultOptions, [])
+
+  test "dump_to_iodata/1 escapes a carriage return that would become part of the newline" do
+    rows = [["a\r"], ["b", "c\r"]]
+
+    csv = rows |> DefaultOptions.dump_to_iodata() |> IO.iodata_to_binary()
+    assert csv == ~s("a\r"\nb,"c\r"\n)
+    assert DefaultOptions.parse_string(csv, skip_headers: false) == rows
+
+    # With "\r\n" as the line separator, the last "\r" of the field is kept as is
+    csv = rows |> CSV.dump_to_iodata() |> IO.iodata_to_binary()
+    assert csv == "a\r\r\nb,c\r\r\n"
+    assert CSV.parse_string(csv, skip_headers: false) == rows
+  end
+
   test "dump_to_stream/1" do
     assert IO.iodata_to_binary(Enum.to_list(CSV.dump_to_stream([["name", "age"], ["john", 27]]))) ==
              """
