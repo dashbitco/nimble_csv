@@ -9,6 +9,9 @@ defmodule NimbleCSVTest do
     line_separator: "\r\n"
   )
 
+  NimbleCSV.define(UTF16BigEndian, encoding: {:utf16, :big})
+  NimbleCSV.define(UTF32LittleEndian, encoding: {:utf32, :little})
+
   NimbleCSV.define(
     DerivedParser,
     CSV.options()
@@ -203,6 +206,17 @@ defmodule NimbleCSVTest do
              ["doe\tjohn", "27"],
              ["jane", "28"]
            ]
+  end
+
+  test "parse_string/2 with the bytes of a newline across two characters" do
+    # "ਅĀ" has them in little-endian encodings and "Āਅ" in big-endian ones. For example,
+    # in UTF-16 little-endian "ਅĀ" is <<0x05, 0x0A, 0x00, 0x01>> and "\n" is <<0x0A, 0x00>>.
+    rows = [["ਅĀਅ", "a"], ["b", "ਅĀਅ\nਅĀਅ"], ["ਅĀਅ", "ਅĀਅ"]]
+
+    for parser <- [Spreadsheet, UTF16BigEndian, UTF32LittleEndian] do
+      csv = rows |> parser.dump_to_iodata() |> IO.iodata_to_binary()
+      assert parser.parse_string(csv, skip_headers: false) == rows
+    end
   end
 
   test "parse_enumerable/2" do
@@ -546,6 +560,13 @@ defmodule NimbleCSVTest do
 
     assert [~w(john doe 1986) | _] =
              Spreadsheet.to_line_stream(stream) |> Spreadsheet.parse_stream() |> Enum.to_list()
+
+    # "ਅĀ" has the bytes of "\n" across its two characters
+    assert ["ਅĀ\tਅĀ\n", "ਅĀ"]
+           |> Enum.map(&utf16le/1)
+           |> Spreadsheet.to_line_stream()
+           |> Enum.to_list() ==
+             [utf16le("ਅĀ\tਅĀ\n"), utf16le("ਅĀ")]
   end
 
   test "options/0 returns the original options" do
