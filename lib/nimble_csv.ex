@@ -416,7 +416,7 @@ defmodule NimbleCSV do
             nil
 
           {offset, length} ->
-            case :binary.match(string, newline, scope: {offset, length}) do
+            case match_newline(string, newline, offset, length) do
               {newline_offset, newline_length} ->
                 difference = newline_length + newline_offset - offset
 
@@ -428,6 +428,27 @@ defmodule NimbleCSV do
             end
         end)
         |> parse_enumerable(opts)
+      end
+
+      @code_unit_size byte_size(:unicode.characters_to_binary("\n", :utf8, encoding))
+
+      if @code_unit_size == 1 do
+        defp match_newline(string, newline, offset, length) do
+          :binary.match(string, newline, scope: {offset, length})
+        end
+      else
+        # The bytes of a newline may also appear across two characters, such as in "ਅĀ"
+        # encoded as UTF-16, so only matches at the start of a code unit are newlines.
+        defp match_newline(string, newline, offset, length) do
+          case :binary.match(string, newline, scope: {offset, length}) do
+            {newline_offset, _} when rem(newline_offset, @code_unit_size) != 0 ->
+              next_offset = newline_offset + 1
+              match_newline(string, newline, next_offset, length - (next_offset - offset))
+
+            match ->
+              match
+          end
+        end
       end
 
       def to_line_stream(stream) do
@@ -456,7 +477,7 @@ defmodule NimbleCSV do
       end
 
       defp chunk_by_newline(string, newline, elements, {offset, length}) do
-        case :binary.match(string, newline, scope: {offset, length}) do
+        case match_newline(string, newline, offset, length) do
           {newline_offset, newline_length} ->
             difference = newline_length + newline_offset - offset
 
