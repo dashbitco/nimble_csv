@@ -533,10 +533,21 @@ defmodule NimbleCSV do
       end
 
       defmacrop separator_case() do
-        clauses =
-          Enum.flat_map(@separator, fn sep ->
+        separators = Enum.with_index(@separator)
+
+        # The separator ends where the escape character starts.
+        separator_offsets =
+          for {sep, i} <- separators do
             quote do
-              <<prefix::size(^var!(pos))-binary, unquote(sep), @escape, rest::binary>> ->
+              unquote(Macro.var(:"offset#{i}", Elixir)) = var!(pos) - unquote(byte_size(sep))
+            end
+          end
+
+        clauses =
+          Enum.flat_map(separators, fn {sep, i} ->
+            quote do
+              <<prefix::size(^unquote(Macro.var(:"offset#{i}", Elixir)))-binary, unquote(sep),
+                @escape, rest::binary>> ->
                 escape(
                   rest,
                   "",
@@ -556,6 +567,8 @@ defmodule NimbleCSV do
           end
 
         quote do
+          unquote(separator_offsets)
+
           case var!(line) do
             unquote(clauses ++ catch_all)
           end
@@ -570,7 +583,6 @@ defmodule NimbleCSV do
             escape(rest, "", row, state, separator, escape)
 
           {pos, _} ->
-            pos = pos - 1
             separator_case()
 
           :nomatch ->
