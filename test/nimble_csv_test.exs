@@ -485,6 +485,33 @@ defmodule NimbleCSVTest do
     end
   end
 
+  describe "multi-byte separators" do
+    NimbleCSV.define(CSVWithMultiByteSeparator, separator: "§")
+    NimbleCSV.define(CSVWithMixedSizeSeparators, separator: ["||", ";"])
+
+    test "parse_string/2 with escape characters after the separator" do
+      assert CSVWithMultiByteSeparator.parse_string(~s(a§"b""c"§d§"e"\n), skip_headers: false) ==
+               [["a", "b\"c", "d", "e"]]
+
+      assert CSVWithMixedSizeSeparators.parse_string(~s(a||"b;c";"d"||e;"f"\n),
+               skip_headers: false
+             ) ==
+               [["a", "b;c", "d", "e", "f"]]
+    end
+
+    test "parse_string/2 with invalid escape" do
+      assert_raise NimbleCSV.ParseError, ~r/unexpected escape character/, fn ->
+        CSVWithMultiByteSeparator.parse_string(~s(a"b"\n), skip_headers: false)
+      end
+    end
+
+    test "dump_to_iodata/1 parses back the same" do
+      rows = [["a", "b\"c", "d§e", "f\ng"], ["", "\"", "§"]]
+      csv = rows |> CSVWithMultiByteSeparator.dump_to_iodata() |> IO.iodata_to_binary()
+      assert CSVWithMultiByteSeparator.parse_string(csv, skip_headers: false) == rows
+    end
+  end
+
   test "to_line_stream/2" do
     stream = [
       "name,last,year\n",
