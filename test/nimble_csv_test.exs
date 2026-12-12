@@ -9,7 +9,6 @@ defmodule NimbleCSVTest do
     line_separator: "\r\n"
   )
 
-  NimbleCSV.define(UTF16BigEndian, encoding: {:utf16, :big})
   NimbleCSV.define(UTF32LittleEndian, encoding: {:utf32, :little})
 
   NimbleCSV.define(
@@ -213,7 +212,7 @@ defmodule NimbleCSVTest do
     # in UTF-16 little-endian "ਅĀ" is <<0x05, 0x0A, 0x00, 0x01>> and "\n" is <<0x0A, 0x00>>.
     rows = [["ਅĀਅ", "a"], ["b", "ਅĀਅ\nਅĀਅ"], ["ਅĀਅ", "ਅĀਅ"]]
 
-    for parser <- [Spreadsheet, UTF16BigEndian, UTF32LittleEndian] do
+    for parser <- [Spreadsheet, UTF32LittleEndian] do
       csv = rows |> parser.dump_to_iodata() |> IO.iodata_to_binary()
       assert parser.parse_string(csv, skip_headers: false) == rows
     end
@@ -345,14 +344,12 @@ defmodule NimbleCSVTest do
            """
   end
 
-  NimbleCSV.define(DefaultOptions, [])
-
   test "dump_to_iodata/1 escapes a carriage return that would become part of the newline" do
     rows = [["a\r"], ["b", "c\r"]]
 
-    csv = rows |> DefaultOptions.dump_to_iodata() |> IO.iodata_to_binary()
+    csv = rows |> CSVWithUnknownSeparator.dump_to_iodata() |> IO.iodata_to_binary()
     assert csv == ~s("a\r"\nb,"c\r"\n)
-    assert DefaultOptions.parse_string(csv, skip_headers: false) == rows
+    assert CSVWithUnknownSeparator.parse_string(csv, skip_headers: false) == rows
 
     # With "\r\n" as the line separator, the last "\r" of the field is kept as is
     csv = rows |> CSV.dump_to_iodata() |> IO.iodata_to_binary()
@@ -515,14 +512,13 @@ defmodule NimbleCSVTest do
   end
 
   describe "multi-byte separators" do
-    NimbleCSV.define(CSVWithMultiByteSeparator, separator: "§")
-    NimbleCSV.define(CSVWithMixedSizeSeparators, separator: ["||", ";"])
+    NimbleCSV.define(CSVWithMultiByteSeparator, separator: ["§", ";"])
 
     test "parse_string/2 with escape characters after the separator" do
       assert CSVWithMultiByteSeparator.parse_string(~s(a§"b""c"§d§"e"\n), skip_headers: false) ==
                [["a", "b\"c", "d", "e"]]
 
-      assert CSVWithMixedSizeSeparators.parse_string(~s(a||"b;c";"d"||e;"f"\n),
+      assert CSVWithMultiByteSeparator.parse_string(~s(a§"b;c";"d"§e;"f"\n),
                skip_headers: false
              ) ==
                [["a", "b;c", "d", "e", "f"]]

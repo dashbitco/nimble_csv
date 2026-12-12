@@ -231,9 +231,7 @@ defmodule NimbleCSV do
     * `:line_separator` - the CSV line separator character, defaults to `"\n"`
     * `:dump_bom` - includes BOM (byte order marker) in the dumped document
     * `:reserved` - the list of characters to be escaped, defaults to the
-      `:separator`, `:newlines`, and `:escape` characters above, plus any
-      characters that form another newline when followed by `:line_separator`,
-      such as `"\r"` when `:line_separator` is `"\n"`
+      `:separator`, `:newlines`, and `:escape` characters above
     * `:escape_formula` - an optional map of formula prefixes to escape sequences.
       When `nil` (the default), formula escaping is disabled. For example,
       `%{["@", "+", "-", "=", "\t", "\r"] => "'"}` escapes fields starting with `@`, `+`, `-`, `=`,
@@ -311,8 +309,8 @@ defmodule NimbleCSV do
                   Keyword.get(
                     options,
                     :reserved,
-                    [@escape, @line_separator] ++ @separator ++ @newlines ++ newline_prefixes
-                  )
+                    [@escape, @line_separator] ++ @separator ++ @newlines
+                  ) ++ newline_prefixes
                 )
 
       # BOM and Encoding related
