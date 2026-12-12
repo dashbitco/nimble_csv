@@ -231,7 +231,9 @@ defmodule NimbleCSV do
     * `:line_separator` - the CSV line separator character, defaults to `"\n"`
     * `:dump_bom` - includes BOM (byte order marker) in the dumped document
     * `:reserved` - the list of characters to be escaped, defaults to the
-      `:separator`, `:newlines`, and `:escape` characters above
+      `:separator`, `:newlines`, and `:escape` characters above, plus any
+      characters that form another newline when followed by `:line_separator`,
+      such as `"\r"` when `:line_separator` is `"\n"`
     * `:escape_formula` - an optional map of formula prefixes to escape sequences.
       When `nil` (the default), formula escaping is disabled. For example,
       `%{["@", "+", "-", "=", "\t", "\r"] => "'"}` escapes fields starting with `@`, `+`, `-`, `=`,
@@ -297,11 +299,19 @@ defmodule NimbleCSV do
 
       @newlines Keyword.get(options, :newlines, ["\r\n", "\n"])
 
+      # A field ending in "\r" followed by the "\n" line separator would be parsed
+      # as a field followed by the "\r\n" newline, so those prefixes are reserved too.
+      newline_prefixes =
+        for newline <- @newlines,
+            newline != @line_separator,
+            String.ends_with?(newline, @line_separator),
+            do: binary_part(newline, 0, byte_size(newline) - byte_size(@line_separator))
+
       @reserved Enum.uniq(
                   Keyword.get(
                     options,
                     :reserved,
-                    [@escape, @line_separator] ++ @separator ++ @newlines
+                    [@escape, @line_separator] ++ @separator ++ @newlines ++ newline_prefixes
                   )
                 )
 
