@@ -12,6 +12,11 @@ defmodule NimbleCSVTest do
   NimbleCSV.define(UTF32LittleEndian, encoding: {:utf32, :little})
 
   NimbleCSV.define(
+    SpreadsheetEscapedDumper,
+    Spreadsheet.options() |> Keyword.merge(escape_formula: %{["="] => "'"})
+  )
+
+  NimbleCSV.define(
     DerivedParser,
     CSV.options()
     |> Keyword.merge(
@@ -342,6 +347,18 @@ defmodule NimbleCSVTest do
            goku,\"\t=SUM(5,5)\"\r\n\
            vegeta,'@cmd:4\r\n\
            """
+  end
+
+  test "dump_to_iodata/1 encodes the escape_formula prefix" do
+    dumped =
+      [["=SUM(A1:A2)", "ok"]]
+      |> SpreadsheetEscapedDumper.dump_to_iodata()
+      |> IO.iodata_to_binary()
+
+    assert dumped == utf16le_bom() <> utf16le("'=SUM(A1:A2)\tok\n")
+
+    assert SpreadsheetEscapedDumper.parse_string(dumped, skip_headers: false) ==
+             [["'=SUM(A1:A2)", "ok"]]
   end
 
   test "dump_to_iodata/1 escapes a carriage return that would become part of the newline" do
