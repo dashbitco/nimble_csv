@@ -364,8 +364,12 @@ defmodule NimbleCSV do
           escapes =
             for {keys, value} <- @escape_formula,
                 key <- keys do
+              # The prefix is dumped alongside the encoded entry, so it
+              # must be converted to the parser encoding too.
+              encoded_value = :unicode.characters_to_binary(value, :utf8, @encoding)
+
               quote do
-                <<unquote(key) <> _>> -> unquote(value)
+                <<unquote(key) <> _>> -> unquote(encoded_value)
               end
             end
 
